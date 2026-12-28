@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { submitContact } from "@/lib/supabase";
+import { SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
 
 const programs = [
   "Delphi Prep",
@@ -32,8 +33,9 @@ export function ContactForm() {
         message: (data.message as string) || null,
       });
       setSent(true);
-    } catch {
-      setError("Something went wrong. Please try again or email us directly.");
+    } catch (err) {
+      console.error("[contact-form] submission failed:", err);
+      setError(SUBMIT_ERROR_MESSAGE);
     } finally {
       setSubmitting(false);
     }

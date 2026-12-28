@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Mail, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { submitContact } from "@/lib/supabase";
+import { deliverSubmission, SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
 import { inputClass, SelectField } from "@/components/ui/FormFields";
 
 const BOOK_CALL_EVENT = "open-book-call";
@@ -27,6 +27,8 @@ export function BookCallModal() {
   const [shouldRender, setShouldRender] = useState(false);
   const [visible, setVisible] = useState(false);
   const [sent, setSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState(0);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -39,6 +41,7 @@ export function BookCallModal() {
     const onOpen = () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
       setSent(false);
+      setError(null);
       setCount(0);
       setShouldRender(true);
       // Mount first, then flip to the visible state on the next frame so the
@@ -61,39 +64,28 @@ export function BookCallModal() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget).entries());
-    setSent(true);
-
-    // Persist to Supabase. Non-blocking: the user already sees the success
-    // state, so a transient failure shouldn't surface as an error here.
-    submitContact({
-      source: "book-call",
-      first_name: (data.first_name as string) || null,
-      last_name: (data.last_name as string) || null,
-      email: data.email as string,
-      country_code: (data.country_code as string) || null,
-      phone: (data.phone as string) || null,
-      program: (data.program as string) || null,
-      call_mode: (data.call_mode as string) || null,
-      message: (data.message as string) || null,
-    }).catch(() => {
-      /* non-blocking */
-    });
-
-    const webhook = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-    if (webhook) {
-      try {
-        await fetch(webhook, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            source: "book-call",
-            submitted_at: new Date().toISOString(),
-            ...data,
-          }),
-        });
-      } catch {
-        /* non-blocking: the user already sees the success state */
-      }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await deliverSubmission(
+        {
+          source: "book-call",
+          first_name: (data.first_name as string) || null,
+          last_name: (data.last_name as string) || null,
+          email: data.email as string,
+          country_code: (data.country_code as string) || null,
+          phone: (data.phone as string) || null,
+          program: (data.program as string) || null,
+          call_mode: (data.call_mode as string) || null,
+          message: (data.message as string) || null,
+        },
+        data,
+      );
+      setSent(true);
+    } catch {
+      setError(SUBMIT_ERROR_MESSAGE);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -181,11 +173,18 @@ export function BookCallModal() {
               </span>
             </div>
 
+            {error && (
+              <p className="text-sm text-red-600" role="alert">
+                {error}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="mt-1 h-[52px] w-full rounded-full bg-brand text-base font-medium text-white transition-colors hover:bg-hover"
+              disabled={submitting}
+              className="mt-1 h-[52px] w-full rounded-full bg-brand text-base font-medium text-white transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Submit
+              {submitting ? "Sending..." : "Submit"}
             </button>
 
             <p className="px-2 pt-1 text-center text-[12px] leading-relaxed text-ink-secondary/70">

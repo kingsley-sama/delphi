@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Reveal } from "@/components/ui/Motion";
 import { inputClassBox, SelectField } from "@/components/ui/FormFields";
-import { submitContact } from "@/lib/supabase";
+import { deliverSubmission, SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
 import { cn } from "@/lib/cn";
 
 const countryCodes = ["+234", "+1", "+44", "+91", "+62"];
@@ -49,11 +49,12 @@ function Field({
 export function BootcampRegistration() {
   const [sent, setSent] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget).entries());
-    setSent(true);
 
     // `contact_submissions` has a fixed set of columns, so the bootcamp-only
     // answers ride along inside `message` rather than requiring a migration.
@@ -65,36 +66,27 @@ export function BootcampRegistration() {
       .filter(Boolean)
       .join("\n");
 
-    // Non-blocking: the user already sees the success state, so a transient
-    // failure shouldn't surface as an error here.
-    submitContact({
-      source: "bootcamp",
-      first_name: (data.first_name as string) || null,
-      last_name: (data.last_name as string) || null,
-      email: data.email as string,
-      country_code: (data.country_code as string) || null,
-      phone: (data.phone as string) || null,
-      program: (data.plan as string) || null,
-      message: notes,
-    }).catch(() => {
-      /* non-blocking */
-    });
-
-    const webhook = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-    if (webhook) {
-      try {
-        await fetch(webhook, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            source: "bootcamp",
-            submitted_at: new Date().toISOString(),
-            ...data,
-          }),
-        });
-      } catch {
-        /* non-blocking */
-      }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await deliverSubmission(
+        {
+          source: "bootcamp",
+          first_name: (data.first_name as string) || null,
+          last_name: (data.last_name as string) || null,
+          email: data.email as string,
+          country_code: (data.country_code as string) || null,
+          phone: (data.phone as string) || null,
+          program: (data.plan as string) || null,
+          message: notes,
+        },
+        data,
+      );
+      setSent(true);
+    } catch {
+      setError(SUBMIT_ERROR_MESSAGE);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -241,17 +233,23 @@ export function BootcampRegistration() {
                 </span>
               </label>
 
+              {error && (
+                <p className="mt-4 text-sm text-red-600" role="alert">
+                  {error}
+                </p>
+              )}
+
               <button
                 type="submit"
-                disabled={!accepted}
+                disabled={!accepted || submitting}
                 className={cn(
                   "mt-6 h-[52px] w-full rounded-lg text-base font-medium transition-colors sm:w-auto sm:px-10",
-                  accepted
+                  accepted && !submitting
                     ? "bg-brand text-white"
                     : "cursor-not-allowed bg-neutral-200 text-ink-secondary/60",
                 )}
               >
-                Register
+                {submitting ? "Registering..." : "Register"}
               </button>
             </form>
           )}
