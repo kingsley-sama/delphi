@@ -6,7 +6,8 @@ import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Reveal } from "@/components/ui/Motion";
 import { inputClassBox, SelectField } from "@/components/ui/FormFields";
-import { deliverSubmission, SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
+import { sendSubmission, SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
+import { Honeypot } from "@/components/ui/Honeypot";
 import { cn } from "@/lib/cn";
 
 const countryCodes = ["+234", "+1", "+44", "+91", "+62"];
@@ -69,8 +70,8 @@ export function BootcampRegistration() {
     setSubmitting(true);
     setError(null);
     try {
-      await deliverSubmission(
-        {
+      await sendSubmission({
+        submission: {
           source: "bootcamp",
           first_name: (data.first_name as string) || null,
           last_name: (data.last_name as string) || null,
@@ -80,11 +81,15 @@ export function BootcampRegistration() {
           program: (data.plan as string) || null,
           message: notes,
         },
-        data,
-      );
+        details: {
+          Category: (data.category as string) || "",
+          "Referral code": (data.referral as string) || "",
+        },
+        website: data.website as string,
+      });
       setSent(true);
-    } catch {
-      setError(SUBMIT_ERROR_MESSAGE);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : SUBMIT_ERROR_MESSAGE);
     } finally {
       setSubmitting(false);
     }
@@ -128,6 +133,7 @@ export function BootcampRegistration() {
               onSubmit={handleSubmit}
               className="rounded-[20px] border border-neutral-200 bg-white p-6 sm:p-8"
             >
+              <Honeypot />
               <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="First name" htmlFor="first_name" required>
                   <input

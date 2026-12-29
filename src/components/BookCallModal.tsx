@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Mail, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { deliverSubmission, SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
+import { sendSubmission, SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
+import { Honeypot } from "@/components/ui/Honeypot";
 import { inputClass, SelectField } from "@/components/ui/FormFields";
 
 const BOOK_CALL_EVENT = "open-book-call";
@@ -67,8 +68,8 @@ export function BookCallModal() {
     setSubmitting(true);
     setError(null);
     try {
-      await deliverSubmission(
-        {
+      await sendSubmission({
+        submission: {
           source: "book-call",
           first_name: (data.first_name as string) || null,
           last_name: (data.last_name as string) || null,
@@ -79,11 +80,11 @@ export function BookCallModal() {
           call_mode: (data.call_mode as string) || null,
           message: (data.message as string) || null,
         },
-        data,
-      );
+        website: data.website as string,
+      });
       setSent(true);
-    } catch {
-      setError(SUBMIT_ERROR_MESSAGE);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : SUBMIT_ERROR_MESSAGE);
     } finally {
       setSubmitting(false);
     }
@@ -140,6 +141,7 @@ export function BookCallModal() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3">
+            <Honeypot />
             <div className="grid grid-cols-2 gap-3">
               <input name="first_name" required placeholder="First name" className={inputClass} aria-label="First name" />
               <input name="last_name" required placeholder="Last name" className={inputClass} aria-label="Last name" />

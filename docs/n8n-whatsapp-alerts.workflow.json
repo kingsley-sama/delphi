@@ -1,0 +1,40 @@
+{
+  "name": "Delphi website → WhatsApp alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "delphi-submissions",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "3f0f9a52-1d1e-4c55-9d0b-7a1f0b6a0001",
+      "name": "Website submission",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "delphi-submissions"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "REPLACE_WITH_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "REPLACE_WITH_TEAM_NUMBER_E164",
+        "textBody": "={{ $json.body.summary }}",
+        "additionalFields": {}
+      },
+      "id": "3f0f9a52-1d1e-4c55-9d0b-7a1f0b6a0002",
+      "name": "WhatsApp the team",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [260, 0]
+    }
+  ],
+  "connections": {
+    "Website submission": {
+      "main": [[{ "node": "WhatsApp the team", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

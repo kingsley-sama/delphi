@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { submitContact } from "@/lib/supabase";
-import { SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
+import { sendSubmission, SUBMIT_ERROR_MESSAGE } from "@/lib/submissions";
+import { Honeypot } from "@/components/ui/Honeypot";
 
 const programs = [
   "Delphi Prep",
@@ -24,18 +24,20 @@ export function ContactForm() {
     setSubmitting(true);
     setError(null);
     try {
-      await submitContact({
-        source: "contact-form",
-        name: (data.name as string) || null,
-        email: data.email as string,
-        phone: (data.phone as string) || null,
-        program: (data.program as string) || null,
-        message: (data.message as string) || null,
+      await sendSubmission({
+        submission: {
+          source: "contact-form",
+          name: (data.name as string) || null,
+          email: data.email as string,
+          phone: (data.phone as string) || null,
+          program: (data.program as string) || null,
+          message: (data.message as string) || null,
+        },
+        website: data.website as string,
       });
       setSent(true);
     } catch (err) {
-      console.error("[contact-form] submission failed:", err);
-      setError(SUBMIT_ERROR_MESSAGE);
+      setError(err instanceof Error ? err.message : SUBMIT_ERROR_MESSAGE);
     } finally {
       setSubmitting(false);
     }
@@ -61,6 +63,7 @@ export function ContactForm() {
       onSubmit={handleSubmit}
       className="rounded-3xl border border-neutral-200 bg-white p-6 sm:p-8"
     >
+      <Honeypot />
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Full name" name="name" placeholder="Jane Doe" required />
         <Field label="Email" name="email" type="email" placeholder="jane@email.com" required />
